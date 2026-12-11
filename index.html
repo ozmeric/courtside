@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Courtside">
 <link rel="manifest" href="./manifest.json">
-<link rel="icon" href="./icon-192.png">
+<link rel="icon" href="./favicon.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -23,10 +23,17 @@
   .wrap{max-width:640px;margin:0 auto;padding:0 16px 110px}
   .header{position:sticky;top:0;z-index:20;background:var(--green);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;justify-content:space-between}
   .brand{display:flex;align-items:center;gap:10px}
-  .logo{width:34px;height:34px;border-radius:50%;background:var(--ball);display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--green);font-size:17px;box-shadow:inset 0 0 0 2px rgba(31,77,46,.15)}
+  .logo{width:38px;height:38px;border-radius:10px;display:block;box-shadow:0 0 0 1.5px rgba(255,255,255,.18)}
   .brand h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.4px}
   .brand small{display:block;font-size:11px;opacity:.75;font-weight:500}
   .bflogo{height:28px;opacity:.9}
+  .bftext{font-weight:800;font-size:13px;letter-spacing:.2px;color:#fff;opacity:.85;border:1.5px solid rgba(255,255,255,.35);border-radius:8px;padding:4px 8px}
+  .footer{text-align:center;margin:34px 0 8px;color:var(--muted);font-size:13px}
+  .footer .row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+  .footer a{color:var(--green);font-weight:700;text-decoration:none}
+  .footer .bflogo{height:22px;opacity:.85}
+  .footer .bftext{color:var(--green);border-color:var(--line)}
+  .footer .dot{opacity:.5}
   .sectionTitle{display:flex;align-items:center;justify-content:space-between;margin:22px 2px 12px}
   .sectionTitle h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.5px}
   .btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--green);color:#fff}
@@ -93,7 +100,8 @@
 const CONFIG = {
   appName:     "Courtside",
   tagline:     "Our tennis group",
-  logoText:    "C",
+  developer:   "Weblina LLC",
+  developerUrl:"https://weblina.llc",
   // Paste the Cloudflare Worker URL here. Leave empty to run in DEMO mode
   // (data saved only on this device, no emails) — handy for previewing.
   apiUrl:      "https://script.google.com/macros/s/AKfycbxrpC94_EmseKjDnP_8rJ1BGFkndi8Mw1_uDFrEMIka30fUlcLSarMrekFmKhgIWy4rVA/exec",
@@ -101,6 +109,9 @@ const CONFIG = {
   playersPerGameHint: 4 // shown as "3 / 4"; not enforced
 };
 // ═════════════════════════════════════════════════════
+
+const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"> <defs> <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"> <stop offset="0" stop-color="#2a6340"/><stop offset="1" stop-color="#173b23"/> </linearGradient> <radialGradient id="ball" cx="0.38" cy="0.32" r="0.75"> <stop offset="0" stop-color="#eefc7a"/><stop offset="0.6" stop-color="#d4ef3c"/><stop offset="1" stop-color="#a9c41f"/> </radialGradient> <clipPath id="bc"><circle cx="300" cy="212" r="118"/></clipPath> </defs> <rect width="512" height="512" rx="116" fill="url(#bg)"/> <g fill="none" stroke="#ffffff" stroke-linejoin="round" stroke-linecap="round" opacity="0.92"> <path d="M150 300 L362 300 L436 452 L76 452 Z" stroke-width="12"/> <path d="M131 340 L381 340" stroke-width="9" opacity="0.75"/> <path d="M256 340 L256 452" stroke-width="9" opacity="0.75"/> </g> <ellipse cx="300" cy="332" rx="78" ry="14" fill="#0e2616" opacity="0.45"/> <circle cx="300" cy="212" r="118" fill="url(#ball)"/> <g clip-path="url(#bc)" fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round"> <path d="M196 110 C 262 160, 262 264, 196 314"/> <path d="M404 110 C 338 160, 338 264, 404 314"/> </g> <path d="M86 150 Q 120 130 160 140" stroke="#d4ef3c" stroke-width="12" stroke-linecap="round" fill="none" opacity="0.55"/> <path d="M70 196 Q 110 178 156 186" stroke="#d4ef3c" stroke-width="12" stroke-linecap="round" fill="none" opacity="0.35"/> </svg>';
+const LOGO_SRC = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(LOGO_SVG);
 
 const { useState, useEffect, useRef } = React;
 const e = React.createElement;
@@ -180,13 +191,31 @@ function demoApi(action, b){
 
 // ═══════════════════════ UI ═══════════════════════
 
+function BuildFlowLogo(){
+  const [failed, setFailed] = useState(false);
+  return failed
+    ? e("span", {className:"bftext"}, "BuildFlow")
+    : e("img", {className:"bflogo", src:"./buildflow-logo.png", alt:"BuildFlow", onError:() => setFailed(true)});
+}
+
 function Header(){
   return e("div", {className:"header"},
     e("div", {className:"brand"},
-      e("div", {className:"logo"}, CONFIG.logoText),
+      e("img", {className:"logo", src:LOGO_SRC, alt:CONFIG.appName + " logo"}),
       e("div", null, e("h1", null, CONFIG.appName), e("small", null, CONFIG.tagline))
     ),
-    e("img", {className:"bflogo", src:"./buildflow-logo.png", alt:"BuildFlow", onError: ev => { ev.target.style.display = "none"; }})
+    e(BuildFlowLogo)
+  );
+}
+
+function Footer(){
+  return e("div", {className:"footer"},
+    e("div", {className:"row"},
+      e("span", null, "Developed by ", e("a", {href:CONFIG.developerUrl, target:"_blank", rel:"noopener"}, CONFIG.developer)),
+      e("span", {className:"dot"}, "·"),
+      e("a", {href:CONFIG.developerUrl, target:"_blank", rel:"noopener"}, CONFIG.developerUrl.replace(/^https?:\/\//, ""))
+    ),
+    e("div", {className:"row", style:{marginTop:10}}, e("span", null, "Powered by"), e(BuildFlowLogo))
   );
 }
 
@@ -504,7 +533,7 @@ function App(){
 
   return e("div", null,
     e(Header),
-    e("div", {className:"wrap"}, body),
+    e("div", {className:"wrap"}, body, !loading && e(Footer)),
     e("div", {className:"tabs"}, e("div", {className:"in"},
       tabs.map(t => e("button", {key:t[0], className:"tab" + (view === t[0] ? " on" : ""), onClick:() => setView(t[0])},
         e("span", {className:"ic"}, t[1]), t[2])))),
