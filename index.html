@@ -108,9 +108,8 @@ const CONFIG = {
   developerUrl:"https://weblina.llc",
   // Paste the Cloudflare Worker URL here. Leave empty to run in DEMO mode
   // (data saved only on this device, no emails) — handy for previewing.
-  apiUrl:      "https://script.google.com/macros/s/AKfycbwhkcuptiB1NyFkFEIk_7zvXoJ55g1uXC91ukHOfdce0XZ0B0SbhOH3tud7CokECf0Bnw/exec",
+  apiUrl:      "",
   pollSeconds: 30,      // auto-refresh so everyone sees changes
-  playersPerGameHint: 4, // shown as "3 / 4"; not enforced
   // Quick-pick names shown when creating a game (tap to use)
   nameIdeas: ["Saturday Smash", "Morning Rally", "Ladies' Doubles", "Mixed Doubles", "Friday Night Lights", "Match Day 🏆", "Practice & Drills", "Coffee & Tennis ☕"]
 };
@@ -144,9 +143,24 @@ const validEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 let CURRENT_ACTOR = "";
 
 // ── API ──
-async function api(action, extra){
+async function api(action, extra, attempt){
   extra = extra || {};
+  attempt = attempt || 1;
   if (DEMO) return demoApi(action, extra);
+  try { return await apiOnce(action, extra); }
+  catch (x) {
+    // retry quietly if the server was busy or the network hiccuped
+    if (x.message !== "bad_code" && attempt < 3) {
+      await new Promise(r => setTimeout(r, 800 * attempt));
+      return api(action, extra, attempt + 1);
+    }
+    if (x.message === "busy") throw new Error("Lots of people saving at once — please try again");
+    if (x.message === "bad_code") throw x;
+    throw new Error(/fetch|network|json/i.test(x.message) ? "Connection problem — please try again" : x.message);
+  }
+}
+
+async function apiOnce(action, extra){
   const res = await fetch(CONFIG.apiUrl, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -336,8 +350,7 @@ function GameCard({g, data, meId, past, onEdit, onDelete, onJoin, onLeave, onRes
         g.name && e("div", {className:"gname"}, g.name),
         e("div", {className:"when"}, fmtDate(g.date), g.time ? " · " + fmtTime(g.time) : "", rel && e("span", {className:"rel"}, rel)),
         g.updatedBy && e("div", {className:"muted", style:{fontSize:12, marginTop:2}}, "Last change by " + g.updatedBy)
-      ),
-      e("div", {className:"count"}, players.length + " / " + CONFIG.playersPerGameHint)
+      )
     ),
     e("div", {className:"courtRow"},
       e("div", {className:"courtName"}, "🎾 " + (court ? court.name : "Court TBD")),
