@@ -45,6 +45,8 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
   .gameHead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
   .when{font-weight:800;font-size:18px;letter-spacing:-.3px}
+  .gname{font-weight:800;font-size:20px;letter-spacing:-.4px;color:var(--green);margin-bottom:2px}
+  .gname + .when{font-size:15px;font-weight:700;color:#3c463e}
   .rel{display:inline-block;font-size:12px;font-weight:700;background:var(--ball);color:var(--green);border-radius:20px;padding:2px 8px;margin-left:6px;vertical-align:2px}
   .courtRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;background:#f4f8f1}
   .courtName{font-weight:600}
@@ -104,9 +106,11 @@ const CONFIG = {
   developerUrl:"https://weblina.llc",
   // Paste the Cloudflare Worker URL here. Leave empty to run in DEMO mode
   // (data saved only on this device, no emails) — handy for previewing.
-  apiUrl:      "https://script.google.com/macros/s/AKfycbxrpC94_EmseKjDnP_8rJ1BGFkndi8Mw1_uDFrEMIka30fUlcLSarMrekFmKhgIWy4rVA/exec",
+  apiUrl:      "https://script.google.com/macros/s/AKfycbzi4UyTezoJHQ15Kadz8xCpbWWKvKjNGEeji-RXhSP8HDixOvhARzaNWFTmMA9I8FOdkQ/exec",
   pollSeconds: 30,      // auto-refresh so everyone sees changes
-  playersPerGameHint: 4 // shown as "3 / 4"; not enforced
+  playersPerGameHint: 4, // shown as "3 / 4"; not enforced
+  // Quick-pick names shown when creating a game (tap to use)
+  nameIdeas: ["Saturday Smash", "Morning Rally", "Ladies' Doubles", "Mixed Doubles", "Friday Night Lights", "Match Day 🏆", "Practice & Drills", "Coffee & Tennis ☕"]
 };
 // ═════════════════════════════════════════════════════
 
@@ -264,6 +268,7 @@ function CodeModal({onSave}){
 // ── Add / edit game ──
 function GameModal({game, data, meId, onSave, onClose, onAddCourt, onAddPlayer}){
   const isNew = !game.id;
+  const [name, setName] = useState(game.name || "");
   const [date, setDate] = useState(game.date || todayStr());
   const [time, setTime] = useState(game.time || "09:00");
   const [courtId, setCourtId] = useState(game.courtId != null ? game.courtId : (data.courts[0] ? data.courts[0].id : ""));
@@ -279,6 +284,10 @@ function GameModal({game, data, meId, onSave, onClose, onAddCourt, onAddPlayer})
 
   return e(Sheet, {onClose},
     e("h3", null, isNew ? "🎾 New game" : "Edit game"),
+    e("label", {className:"f"}, "Game name (optional)"),
+    e("input", {type:"text", maxLength:40, placeholder:"e.g. Saturday Smash", value:name, onChange:ev => setName(ev.target.value)}),
+    e("div", {className:"chips", style:{marginTop:8}},
+      CONFIG.nameIdeas.map(n => e("div", {key:n, className:"chip pick" + (name === n ? " sel" : ""), style:{fontSize:13, padding:"5px 10px"}, onClick:() => setName(name === n ? "" : n)}, n))),
     e("div", {className:"two"},
       e("div", null, e("label", {className:"f"}, "Date"), e("input", {type:"date", value:date, onChange:ev => setDate(ev.target.value)})),
       e("div", null, e("label", {className:"f"}, "Time"), e("input", {type:"time", value:time, onChange:ev => setTime(ev.target.value)}))
@@ -308,7 +317,7 @@ function GameModal({game, data, meId, onSave, onClose, onAddCourt, onAddPlayer})
     e("div", {className:"actions", style:{marginTop:20}},
       e("button", {className:"btn ghost", onClick:onClose}, "Cancel"),
       e("div", {className:"spacer"}),
-      e("button", {className:"btn", onClick:() => onSave({id: game.id || uid(), date, time, courtId, reserved, playerIds: ids, notes: notes.trim()})}, isNew ? "Create game" : "Save")
+      e("button", {className:"btn", onClick:() => onSave({id: game.id || uid(), name: name.trim(), date, time, courtId, reserved, playerIds: ids, notes: notes.trim()})}, isNew ? "Create game" : "Save")
     )
   );
 }
@@ -322,6 +331,7 @@ function GameCard({g, data, meId, past, onEdit, onDelete, onJoin, onLeave, onRes
   return e("div", {className:"card", style: past ? {opacity:.7} : null},
     e("div", {className:"gameHead"},
       e("div", null,
+        g.name && e("div", {className:"gname"}, g.name),
         e("div", {className:"when"}, fmtDate(g.date), g.time ? " · " + fmtTime(g.time) : "", rel && e("span", {className:"rel"}, rel)),
         g.updatedBy && e("div", {className:"muted", style:{fontSize:12, marginTop:2}}, "Last change by " + g.updatedBy)
       ),
