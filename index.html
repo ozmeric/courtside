@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Courtside</title>
+<meta name="theme-color" content="#1f4d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Courtside">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --green:#1f4d2e; --green2:#2d6b42; --ball:#d4ef3c; --clay:#c8643b;
+    --bg:#f5f3ec; --card:#ffffff; --ink:#18231c; --muted:#6b7569; --line:#e4e1d6;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;font-size:16px}
+  button,input,select,textarea{font:inherit;color:inherit}
+  .wrap{max-width:640px;margin:0 auto;padding:0 16px 110px}
+  .header{position:sticky;top:0;z-index:20;background:var(--green);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:34px;height:34px;border-radius:50%;background:var(--ball);display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--green);font-size:17px;box-shadow:inset 0 0 0 2px rgba(31,77,46,.15)}
+  .brand h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.4px}
+  .brand small{display:block;font-size:11px;opacity:.75;font-weight:500}
+  .bflogo{height:28px;opacity:.9}
+  .sectionTitle{display:flex;align-items:center;justify-content:space-between;margin:22px 2px 12px}
+  .sectionTitle h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.5px}
+  .btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--green);color:#fff}
+  .btn.ball{background:var(--ball);color:var(--green)}
+  .btn.ghost{background:transparent;color:var(--green);border:1.5px solid var(--line)}
+  .btn.danger{background:transparent;color:#b3261e;border:1.5px solid #f1d4d1}
+  .btn.small{padding:7px 12px;font-size:14px;border-radius:10px}
+  .btn:disabled{opacity:.5}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  .gameHead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .when{font-weight:800;font-size:18px;letter-spacing:-.3px}
+  .rel{display:inline-block;font-size:12px;font-weight:700;background:var(--ball);color:var(--green);border-radius:20px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+  .courtRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;background:#f4f8f1}
+  .courtName{font-weight:600}
+  .check{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;cursor:pointer;user-select:none;padding:4px 2px}
+  .box{width:24px;height:24px;border-radius:7px;border:2px solid #b9c2b5;background:#fff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:900;flex:none}
+  .box.on{background:var(--green2);border-color:var(--green2)}
+  .check.on{color:var(--green2)} .check.off{color:var(--clay)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .chip{border-radius:20px;padding:6px 12px;font-size:14px;font-weight:600;background:#eef0ea;border:1.5px solid transparent;cursor:default}
+  .chip.me{background:var(--ball);color:var(--green)}
+  .chip.pick{cursor:pointer;background:#fff;border-color:var(--line)}
+  .chip.pick.sel{background:var(--green);color:#fff;border-color:var(--green)}
+  .muted{color:var(--muted);font-size:14px}
+  .notes{margin-top:10px;font-size:14px;color:#3c463e;white-space:pre-wrap;background:#faf9f5;border-radius:10px;padding:8px 10px}
+  .actions{display:flex;gap:8px;margin-top:14px;align-items:center}
+  .actions .spacer{flex:1}
+  .link{background:none;border:0;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer;padding:6px}
+  .list .item{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .list .item:last-child{border-bottom:0}
+  .list .item .name{flex:1;font-weight:600}
+  .addRow{display:flex;gap:8px;margin-bottom:12px}
+  input[type=text],input[type=email],input[type=date],input[type=time],select,textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--green2)}
+  label.f{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.4px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:20}
+  .tabs .in{display:flex;max-width:640px;width:100%}
+  .tab{flex:1;background:none;border:0;padding:10px 0 12px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+  .tab .ic{font-size:21px;line-height:1}
+  .tab.on{color:var(--green)}
+  .tab.on .ic{transform:scale(1.1)}
+  .overlay{position:fixed;inset:0;background:rgba(16,28,20,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+  .sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom))}
+  @media(min-width:700px){.overlay{align-items:center}.sheet{border-radius:22px}}
+  .sheet h3{margin:4px 0 4px;font-size:21px;font-weight:800}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:60;max-width:90vw;text-align:center}
+  .empty{text-align:center;padding:36px 16px;color:var(--muted)}
+  .empty .big{font-size:42px}
+  .banner{background:#fff6d6;border:1px solid #efd98a;border-radius:12px;padding:10px 12px;font-size:13px;margin-top:14px}
+  .err{background:#fde8e6;border:1px solid #f2b8b2;color:#8c1d14;border-radius:12px;padding:12px;margin-top:16px}
+  .count{font-size:13px;font-weight:700;color:var(--muted)}
+  .spin{display:inline-block;width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--green);border-radius:50%;animation:s .8s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+//<![CDATA[
+// ═══════════════════════ CONFIG ═══════════════════════
+const CONFIG = {
+  appName:     "Courtside",
+  tagline:     "Our tennis group",
+  logoText:    "C",
+  // Paste the Cloudflare Worker URL here. Leave empty to run in DEMO mode
+  // (data saved only on this device, no emails) — handy for previewing.
+  apiUrl:      "",
+  pollSeconds: 30,      // auto-refresh so everyone sees changes
+  playersPerGameHint: 4 // shown as "3 / 4"; not enforced
+};
+// ═════════════════════════════════════════════════════
+
+const { useState, useEffect, useRef } = React;
+const e = React.createElement;
+const DEMO = !CONFIG.apiUrl || new URLSearchParams(location.search).get("demo") === "1";
+
+// ── local storage (safe) ──
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(x){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(x){} },
+  del(k){ try { localStorage.removeItem(k); } catch(x){} }
+};
+
+// ── helpers ──
+const pad = n => String(n).padStart(2,"0");
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const todayStr = () => { const d = new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
+const addDays = (s,n) => { const [y,m,d] = s.split("-").map(Number); const t = new Date(y,m-1,d+n); return t.getFullYear()+"-"+pad(t.getMonth()+1)+"-"+pad(t.getDate()); };
+const fmtDate = s => { if(!s) return "Date TBD"; const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}); };
+const fmtTime = t => { if(!t) return ""; let [h,mi] = t.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return h+":"+pad(mi)+" "+ap; };
+const relDay = s => { const t = todayStr(); if(s === t) return "Today"; if(s === addDays(t,1)) return "Tomorrow"; return ""; };
+const byName = (a,b) => a.name.localeCompare(b.name);
+const validEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+
+let CURRENT_ACTOR = "";
+
+// ── API ──
+async function api(action, extra){
+  extra = extra || {};
+  if (DEMO) return demoApi(action, extra);
+  const res = await fetch(CONFIG.apiUrl, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(Object.assign({
+      action,
+      code: store.get("cs_code") || "",
+      actor: CURRENT_ACTOR,
+      actorEmail: store.get("cs_email") || ""
+    }, extra))
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
+// ── DEMO backend (mirrors Code.gs, stores on this device) ──
+function demoApi(action, b){
+  let db; try { db = JSON.parse(store.get("cs_demo_db")); } catch(x){}
+  if (!db) {
+    const sat = (() => { let s = todayStr(); for (let i=0;i<7;i++){ const [y,m,d]=s.split("-").map(Number); if (new Date(y,m-1,d).getDay()===6) return s; s = addDays(s,1);} return s; })();
+    db = {
+      players: ["Emma","Olivia","Sarah","Maria","Jen"].map(n => ({id:uid(), name:n})),
+      courts: [{id:uid(), name:"Court 1"},{id:uid(), name:"Court 2"}],
+      games: [], subscribers: []
+    };
+    db.games.push({id:uid(), date:sat, time:"09:00", courtId:db.courts[0].id, reserved:true,
+      playerIds:[db.players[0].id, db.players[1].id, db.players[2].id], notes:"Doubles — bring new balls!", updatedBy:"Emma"});
+  }
+  const up = (list, item) => { const i = list.findIndex(x => x.id === item.id); if (i >= 0) list[i] = Object.assign({}, list[i], item); else list.push(item); };
+  const g = id => db.games.find(x => x.id === id);
+  switch(action){
+    case "getAll": break;
+    case "savePlayer": up(db.players, b.player); break;
+    case "deletePlayer": db.players = db.players.filter(p => p.id !== b.id); db.games.forEach(x => x.playerIds = x.playerIds.filter(i => i !== b.id)); break;
+    case "saveCourt": up(db.courts, b.court); break;
+    case "deleteCourt": db.courts = db.courts.filter(c => c.id !== b.id); db.games.forEach(x => { if (x.courtId === b.id) x.courtId = ""; }); break;
+    case "saveGame": up(db.games, Object.assign({}, b.game, {updatedBy: CURRENT_ACTOR})); break;
+    case "deleteGame": db.games = db.games.filter(x => x.id !== b.id); break;
+    case "joinGame": { const x = g(b.id); if (x && x.playerIds.indexOf(b.playerId) < 0) x.playerIds.push(b.playerId); break; }
+    case "leaveGame": { const x = g(b.id); if (x) x.playerIds = x.playerIds.filter(i => i !== b.playerId); break; }
+    case "setReserved": { const x = g(b.id); if (x) x.reserved = !!b.reserved; break; }
+    case "subscribe": if (db.subscribers.indexOf(b.email) < 0) db.subscribers.push(b.email); break;
+    case "unsubscribe": db.subscribers = db.subscribers.filter(s => s !== b.email); break;
+  }
+  store.set("cs_demo_db", JSON.stringify(db));
+  return Promise.resolve({ ok:true, data:{ players:db.players, courts:db.courts, games:db.games, subscriberCount:db.subscribers.length } });
+}
+
+// ═══════════════════════ UI ═══════════════════════
+
+function Header(){
+  return e("div", {className:"header"},
+    e("div", {className:"brand"},
+      e("div", {className:"logo"}, CONFIG.logoText),
+      e("div", null, e("h1", null, CONFIG.appName), e("small", null, CONFIG.tagline))
+    ),
+    e("img", {className:"bflogo", src:"./buildflow-logo.png", alt:"BuildFlow", onError: ev => { ev.target.style.display = "none"; }})
+  );
+}
+
+function Check({on, onClick, labelOn, labelOff}){
+  return e("div", {className:"check " + (on ? "on" : "off"), onClick, role:"checkbox", "aria-checked":on},
+    e("div", {className:"box" + (on ? " on" : "")}, on ? "✓" : ""),
+    on ? labelOn : labelOff
+  );
+}
+
+function Sheet({children, onClose}){
+  return e("div", {className:"overlay", onClick: ev => { if (ev.target === ev.currentTarget) onClose(); }},
+    e("div", {className:"sheet"}, children));
+}
+
+// ── Who are you? ──
+function WhoModal({players, onPick, onCreate, onClose}){
+  const [name, setName] = useState("");
+  return e(Sheet, {onClose: onClose || (() => {})},
+    e("h3", null, "👋 Who's playing?"),
+    e("div", {className:"muted"}, "Tap your name so the group knows who made changes. No account needed."),
+    players.length > 0 && e("div", {className:"chips", style:{marginTop:16}},
+      players.slice().sort(byName).map(p => e("div", {key:p.id, className:"chip pick", onClick:() => onPick(p)}, p.name))),
+    e("label", {className:"f"}, players.length ? "Not on the list?" : "Your name"),
+    e("div", {className:"addRow"},
+      e("input", {type:"text", placeholder:"Your name", value:name, onChange:ev => setName(ev.target.value),
+        onKeyDown: ev => { if (ev.key === "Enter" && name.trim()) onCreate(name.trim()); }}),
+      e("button", {className:"btn", disabled:!name.trim(), onClick:() => onCreate(name.trim())}, "Add me")
+    )
+  );
+}
+
+// ── Group code ──
+function CodeModal({onSave}){
+  const [code, setCode] = useState("");
+  return e(Sheet, {onClose:() => {}},
+    e("h3", null, "🔒 Group code"),
+    e("div", {className:"muted"}, "Enter the code your group shared with you. You only need to do this once on this phone."),
+    e("div", {className:"addRow", style:{marginTop:16}},
+      e("input", {type:"text", placeholder:"Group code", value:code, onChange:ev => setCode(ev.target.value),
+        onKeyDown: ev => { if (ev.key === "Enter" && code.trim()) onSave(code.trim()); }}),
+      e("button", {className:"btn", disabled:!code.trim(), onClick:() => onSave(code.trim())}, "Enter"))
+  );
+}
+
+// ── Add / edit game ──
+function GameModal({game, data, meId, onSave, onClose, onAddCourt, onAddPlayer}){
+  const isNew = !game.id;
+  const [date, setDate] = useState(game.date || todayStr());
+  const [time, setTime] = useState(game.time || "09:00");
+  const [courtId, setCourtId] = useState(game.courtId != null ? game.courtId : (data.courts[0] ? data.courts[0].id : ""));
+  const [reserved, setReserved] = useState(!!game.reserved);
+  const [ids, setIds] = useState(game.playerIds || (meId ? [meId] : []));
+  const [notes, setNotes] = useState(game.notes || "");
+  const [newCourt, setNewCourt] = useState("");
+  const [newPlayer, setNewPlayer] = useState("");
+  const toggle = id => setIds(ids.indexOf(id) >= 0 ? ids.filter(i => i !== id) : ids.concat(id));
+
+  const addCourt = async () => { const n = newCourt.trim(); if (!n) return; const c = await onAddCourt(n); if (c) { setCourtId(c.id); setNewCourt(""); } };
+  const addPlayer = async () => { const n = newPlayer.trim(); if (!n) return; const p = await onAddPlayer(n); if (p) { setIds(ids.concat(p.id)); setNewPlayer(""); } };
+
+  return e(Sheet, {onClose},
+    e("h3", null, isNew ? "🎾 New game" : "Edit game"),
+    e("div", {className:"two"},
+      e("div", null, e("label", {className:"f"}, "Date"), e("input", {type:"date", value:date, onChange:ev => setDate(ev.target.value)})),
+      e("div", null, e("label", {className:"f"}, "Time"), e("input", {type:"time", value:time, onChange:ev => setTime(ev.target.value)}))
+    ),
+    e("label", {className:"f"}, "Court"),
+    e("select", {value:courtId, onChange:ev => setCourtId(ev.target.value)},
+      e("option", {value:""}, "— Court not picked yet —"),
+      data.courts.slice().sort(byName).map(c => e("option", {key:c.id, value:c.id}, c.name))
+    ),
+    e("div", {className:"addRow", style:{marginTop:8}},
+      e("input", {type:"text", placeholder:"Or add a new court…", value:newCourt, onChange:ev => setNewCourt(ev.target.value), onKeyDown:ev => { if (ev.key === "Enter") addCourt(); }}),
+      e("button", {className:"btn ghost small", onClick:addCourt, disabled:!newCourt.trim()}, "Add")
+    ),
+    e("div", {style:{marginTop:4}},
+      e(Check, {on:reserved, onClick:() => setReserved(!reserved), labelOn:"Court is reserved", labelOff:"Court not reserved yet"})),
+    e("label", {className:"f"}, "Players · " + ids.length + " picked"),
+    e("div", {className:"chips", style:{marginTop:0}},
+      data.players.slice().sort(byName).map(p => e("div", {key:p.id, className:"chip pick" + (ids.indexOf(p.id) >= 0 ? " sel" : ""), onClick:() => toggle(p.id)},
+        (ids.indexOf(p.id) >= 0 ? "✓ " : "") + p.name))
+    ),
+    e("div", {className:"addRow", style:{marginTop:10}},
+      e("input", {type:"text", placeholder:"Add a new player…", value:newPlayer, onChange:ev => setNewPlayer(ev.target.value), onKeyDown:ev => { if (ev.key === "Enter") addPlayer(); }}),
+      e("button", {className:"btn ghost small", onClick:addPlayer, disabled:!newPlayer.trim()}, "Add")
+    ),
+    e("label", {className:"f"}, "Notes (optional)"),
+    e("textarea", {rows:2, placeholder:"e.g. Doubles, bring balls, meet at 8:50", value:notes, onChange:ev => setNotes(ev.target.value)}),
+    e("div", {className:"actions", style:{marginTop:20}},
+      e("button", {className:"btn ghost", onClick:onClose}, "Cancel"),
+      e("div", {className:"spacer"}),
+      e("button", {className:"btn", onClick:() => onSave({id: game.id || uid(), date, time, courtId, reserved, playerIds: ids, notes: notes.trim()})}, isNew ? "Create game" : "Save")
+    )
+  );
+}
+
+// ── Game card ──
+function GameCard({g, data, meId, past, onEdit, onDelete, onJoin, onLeave, onReserve}){
+  const court = data.courts.find(c => c.id === g.courtId);
+  const players = g.playerIds.map(id => data.players.find(p => p.id === id)).filter(Boolean);
+  const imIn = meId && g.playerIds.indexOf(meId) >= 0;
+  const rel = relDay(g.date);
+  return e("div", {className:"card", style: past ? {opacity:.7} : null},
+    e("div", {className:"gameHead"},
+      e("div", null,
+        e("div", {className:"when"}, fmtDate(g.date), g.time ? " · " + fmtTime(g.time) : "", rel && e("span", {className:"rel"}, rel)),
+        g.updatedBy && e("div", {className:"muted", style:{fontSize:12, marginTop:2}}, "Last change by " + g.updatedBy)
+      ),
+      e("div", {className:"count"}, players.length + " / " + CONFIG.playersPerGameHint)
+    ),
+    e("div", {className:"courtRow"},
+      e("div", {className:"courtName"}, "🎾 " + (court ? court.name : "Court TBD")),
+      e(Check, {on:!!g.reserved, onClick:() => onReserve(g, !g.reserved), labelOn:"Reserved", labelOff:"Not reserved"})
+    ),
+    e("div", {className:"chips"},
+      players.length
+        ? players.map(p => e("div", {key:p.id, className:"chip" + (p.id === meId ? " me" : "")}, p.name))
+        : e("div", {className:"muted"}, "No players yet")
+    ),
+    g.notes && e("div", {className:"notes"}, g.notes),
+    e("div", {className:"actions"},
+      !past && meId && (imIn
+        ? e("button", {className:"btn ghost small", onClick:() => onLeave(g)}, "Can't make it")
+        : e("button", {className:"btn ball small", onClick:() => onJoin(g)}, "✋ I'm in")),
+      e("div", {className:"spacer"}),
+      e("button", {className:"link", onClick:() => onEdit(g)}, "Edit"),
+      e("button", {className:"link", style:{color:"#b3261e"}, onClick:() => onDelete(g)}, "Delete")
+    )
+  );
+}
+
+// ── Simple name list (players / courts) ──
+function NameList({title, emoji, items, placeholder, onAdd, onRename, onDelete, meId, hint}){
+  const [name, setName] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [editName, setEditName] = useState("");
+  const add = () => { const n = name.trim(); if (!n) return; onAdd(n); setName(""); };
+  return e("div", null,
+    e("div", {className:"sectionTitle"}, e("h2", null, title), e("span", {className:"count"}, items.length)),
+    e("div", {className:"addRow"},
+      e("input", {type:"text", placeholder, value:name, onChange:ev => setName(ev.target.value), onKeyDown:ev => { if (ev.key === "Enter") add(); }}),
+      e("button", {className:"btn", onClick:add, disabled:!name.trim()}, "Add")
+    ),
+    items.length === 0
+      ? e("div", {className:"empty"}, e("div", {className:"big"}, emoji), "Nothing here yet")
+      : e("div", {className:"card list"},
+          items.slice().sort(byName).map(it => editing === it.id
+            ? e("div", {key:it.id, className:"item"},
+                e("input", {type:"text", value:editName, autoFocus:true, onChange:ev => setEditName(ev.target.value),
+                  onKeyDown:ev => { if (ev.key === "Enter" && editName.trim()) { onRename(it, editName.trim()); setEditing(null); } }}),
+                e("button", {className:"btn small", disabled:!editName.trim(), onClick:() => { onRename(it, editName.trim()); setEditing(null); }}, "Save"),
+                e("button", {className:"link", onClick:() => setEditing(null)}, "✕"))
+            : e("div", {key:it.id, className:"item"},
+                e("span", null, emoji),
+                e("span", {className:"name"}, it.name, it.id === meId && e("span", {className:"rel"}, "You")),
+                e("button", {className:"link", onClick:() => { setEditing(it.id); setEditName(it.name); }}, "Rename"),
+                e("button", {className:"link", style:{color:"#b3261e"}, onClick:() => onDelete(it)}, "Delete"))
+          )),
+    hint && e("div", {className:"muted", style:{marginTop:8}}, hint)
+  );
+}
+
+// ── Email alerts ──
+function AlertsView({myEmail, me, subscriberCount, onSubscribe, onUnsubscribe, onChangeMe}){
+  const [email, setEmail] = useState("");
+  return e("div", null,
+    e("div", {className:"sectionTitle"}, e("h2", null, "Email alerts")),
+    e("div", {className:"card"},
+      myEmail
+        ? e("div", null,
+            e("div", {style:{fontWeight:700, fontSize:17}}, "🔔 You're getting alerts"),
+            e("div", {className:"muted", style:{marginTop:4}}, "Sent to " + myEmail + " whenever someone adds or changes a game, player or court."),
+            e("div", {className:"actions"}, e("button", {className:"btn danger small", onClick:onUnsubscribe}, "Stop emails")))
+        : e("div", null,
+            e("div", {style:{fontWeight:700, fontSize:17}}, "Get an email when anything changes"),
+            e("div", {className:"muted", style:{marginTop:4}}, "Optional. Add your email and you'll hear about new games, people joining or dropping, and court reservations. Every email has a one-tap unsubscribe link."),
+            e("div", {className:"addRow", style:{marginTop:14}},
+              e("input", {type:"email", placeholder:"you@email.com", value:email, onChange:ev => setEmail(ev.target.value),
+                onKeyDown:ev => { if (ev.key === "Enter" && validEmail(email.trim())) onSubscribe(email.trim()); }}),
+              e("button", {className:"btn", disabled:!validEmail(email.trim()), onClick:() => onSubscribe(email.trim())}, "Notify me")))
+    ),
+    e("div", {className:"muted", style:{margin:"4px 4px 0"}}, subscriberCount + (subscriberCount === 1 ? " person gets" : " people get") + " alerts."),
+    e("div", {className:"sectionTitle"}, e("h2", null, "This phone")),
+    e("div", {className:"card"},
+      e("div", {className:"list"},
+        e("div", {className:"item"}, e("span", {className:"name"}, "You're playing as ", e("b", null, me || "—")),
+          e("button", {className:"link", onClick:onChangeMe}, "Change"))
+      )
+    ),
+    DEMO && e("div", {className:"banner"}, "Demo mode: data is saved on this device only and no emails are sent. Add the Worker URL in CONFIG to go live.")
+  );
+}
+
+// ═══════════════════════ APP ═══════════════════════
+function App(){
+  const [data, setData] = useState({players:[], courts:[], games:[], subscriberCount:0});
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
+  const [view, setView] = useState("games");
+  const [meId, setMeId] = useState(store.get("cs_meId") || "");
+  const [askWho, setAskWho] = useState(false);
+  const [myEmail, setMyEmail] = useState(store.get("cs_email") || "");
+  const [needCode, setNeedCode] = useState(false);
+  const [toast, setToast] = useState("");
+  const [editGame, setEditGame] = useState(null);
+  const [showPast, setShowPast] = useState(false);
+  const toastTimer = useRef(null);
+
+  const me = data.players.find(p => p.id === meId);
+  CURRENT_ACTOR = me ? me.name : "";
+
+  const showToast = m => { setToast(m); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(""), 2600); };
+
+  const load = async quiet => {
+    try { const d = await api("getAll"); setData(d.data); setErr(""); }
+    catch(x){ if (x.message === "bad_code") setNeedCode(true); else if (!quiet) setErr("Couldn't load. Check your connection and pull to refresh."); }
+    finally { setLoading(false); }
+  };
+
+  const run = async (action, extra, msg) => {
+    try {
+      const d = await api(action, extra);
+      if (d.data) setData(d.data);
+      if (msg) showToast(msg);
+      return d;
+    } catch(x){
+      if (x.message === "bad_code") setNeedCode(true); else showToast("⚠️ " + x.message);
+      return null;
+    }
+  };
+
+  useEffect(() => {
+    load();
+    const p = new URLSearchParams(location.search);
+    const un = p.get("unsubscribe");
+    if (un) {
+      api("unsubscribe", {email:un, token:p.get("t") || ""})
+        .then(() => { showToast("You're unsubscribed from emails"); if (store.get("cs_email") === un) { store.del("cs_email"); setMyEmail(""); } })
+        .catch(() => showToast("Couldn't unsubscribe — try again"));
+      history.replaceState(null, "", location.pathname);
+    }
+    const iv = setInterval(() => { if (!document.hidden) load(true); }, CONFIG.pollSeconds * 1000);
+    const onVis = () => { if (!document.hidden) load(true); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", onVis); };
+  }, []);
+
+  // ask who you are once data is in
+  useEffect(() => { if (!loading && !needCode && !err && !me) setAskWho(true); }, [loading, needCode, err, meId, data.players.length]);
+
+  const pickMe = p => { store.set("cs_meId", p.id); setMeId(p.id); setAskWho(false); showToast("Hi " + p.name + "! 🎾"); };
+  const addPlayer = async name => {
+    const exists = data.players.find(p => p.name.toLowerCase() === name.toLowerCase());
+    if (exists) return exists;
+    const p = {id:uid(), name};
+    const ok = await run("savePlayer", {player:p}, name + " added");
+    return ok ? p : null;
+  };
+  const addCourt = async name => {
+    const exists = data.courts.find(c => c.name.toLowerCase() === name.toLowerCase());
+    if (exists) return exists;
+    const c = {id:uid(), name};
+    const ok = await run("saveCourt", {court:c}, name + " added");
+    return ok ? c : null;
+  };
+
+  const upcoming = data.games.filter(g => !g.date || g.date >= todayStr()).sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const past = data.games.filter(g => g.date && g.date < todayStr()).sort((a,b) => (b.date + b.time).localeCompare(a.date + a.time));
+
+  const cardProps = {
+    data, meId,
+    onEdit: g => setEditGame(g),
+    onDelete: g => { if (confirm("Delete the game on " + fmtDate(g.date) + "?")) run("deleteGame", {id:g.id}, "Game deleted"); },
+    onJoin: g => run("joinGame", {id:g.id, playerId:meId}, "You're in! ✋"),
+    onLeave: g => run("leaveGame", {id:g.id, playerId:meId}, "Removed you from this game"),
+    onReserve: (g, r) => run("setReserved", {id:g.id, reserved:r}, r ? "Marked reserved ✓" : "Marked not reserved")
+  };
+
+  let body;
+  if (loading) body = e("div", {className:"empty"}, e("div", {className:"spin"}));
+  else if (err) body = e("div", {className:"err"}, err, e("div", {style:{marginTop:10}}, e("button", {className:"btn small", onClick:() => { setLoading(true); load(); }}, "Try again")));
+  else if (view === "games") body = e("div", null,
+    e("div", {className:"sectionTitle"},
+      e("h2", null, "Upcoming games"),
+      e("button", {className:"btn ball", onClick:() => setEditGame({})}, "+ New game")),
+    upcoming.length === 0
+      ? e("div", {className:"empty"}, e("div", {className:"big"}, "🎾"), "No games planned yet.", e("br"), "Tap ", e("b", null, "+ New game"), " to set one up.")
+      : upcoming.map(g => e(GameCard, Object.assign({key:g.id, g}, cardProps))),
+    past.length > 0 && e("div", {style:{textAlign:"center", marginTop:8}},
+      e("button", {className:"link", onClick:() => setShowPast(!showPast)}, (showPast ? "Hide" : "Show") + " past games (" + past.length + ")")),
+    showPast && past.map(g => e(GameCard, Object.assign({key:g.id, g, past:true}, cardProps)))
+  );
+  else if (view === "players") body = e(NameList, {
+    title:"Players", emoji:"🙋‍♀️", items:data.players, placeholder:"Player name", meId,
+    onAdd: n => addPlayer(n),
+    onRename: (p, n) => run("savePlayer", {player:{id:p.id, name:n}}, "Renamed"),
+    onDelete: p => { if (confirm("Remove " + p.name + " from the group? They'll be taken off any games too.")) run("deletePlayer", {id:p.id}, p.name + " removed"); }
+  });
+  else if (view === "courts") body = e(NameList, {
+    title:"Courts", emoji:"🎾", items:data.courts, placeholder:"Court name, e.g. Rockwood Park Court 3",
+    hint:"Tick “Reserved” on each game card once the court is booked.",
+    onAdd: n => addCourt(n),
+    onRename: (c, n) => run("saveCourt", {court:{id:c.id, name:n}}, "Renamed"),
+    onDelete: c => { if (confirm("Delete " + c.name + "?")) run("deleteCourt", {id:c.id}, c.name + " deleted"); }
+  });
+  else if (view === "alerts") body = e(AlertsView, {
+    myEmail, me: me && me.name, subscriberCount: data.subscriberCount || 0,
+    onSubscribe: async email => { const ok = await run("subscribe", {email}, "🔔 You'll get email alerts"); if (ok) { if (ok.token) store.set("cs_token", ok.token); store.set("cs_email", email); setMyEmail(email); } },
+    onUnsubscribe: async () => { const ok = await run("unsubscribe", {email:myEmail, token:store.get("cs_token") || ""}, "Emails stopped"); if (ok) { store.del("cs_email"); setMyEmail(""); } },
+    onChangeMe: () => setAskWho(true)
+  });
+
+  const tabs = [["games","🎾","Games"],["players","👥","Players"],["courts","📍","Courts"],["alerts","🔔","Alerts"]];
+
+  return e("div", null,
+    e(Header),
+    e("div", {className:"wrap"}, body),
+    e("div", {className:"tabs"}, e("div", {className:"in"},
+      tabs.map(t => e("button", {key:t[0], className:"tab" + (view === t[0] ? " on" : ""), onClick:() => setView(t[0])},
+        e("span", {className:"ic"}, t[1]), t[2])))),
+    editGame && e(GameModal, {
+      game:editGame, data, meId,
+      onClose:() => setEditGame(null),
+      onAddCourt: addCourt, onAddPlayer: addPlayer,
+      onSave: async g => { const ok = await run("saveGame", {game:g}, editGame.id ? "Game updated" : "Game created 🎾"); if (ok) setEditGame(null); }
+    }),
+    needCode && e(CodeModal, {onSave: c => { store.set("cs_code", c); setNeedCode(false); setLoading(true); load(); }}),
+    !needCode && askWho && e(WhoModal, {
+      players:data.players,
+      onClose: me ? () => setAskWho(false) : null,
+      onPick: pickMe,
+      onCreate: async n => { const p = await addPlayer(n); if (p) pickMe(p); }
+    }),
+    toast && e("div", {className:"toast"}, toast)
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(e(App));
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+//]]>
+</script>
+</body>
+</html>
