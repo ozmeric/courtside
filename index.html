@@ -49,6 +49,9 @@
   .when{font-weight:800;font-size:18px;letter-spacing:-.3px}
   .gname{font-weight:800;font-size:20px;letter-spacing:-.4px;color:var(--green);margin-bottom:2px}
   .gname + .when{font-size:15px;font-weight:700;color:#3c463e}
+  .rel.cancelled{background:#b3261e;color:#fff}
+  .card.cancelled .gname,.card.cancelled .when{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:rgba(179,38,30,.55)}
+  .cancelBox{margin-top:10px;background:#fdecea;border:1px solid #f3c4bf;color:#8c1d14;border-radius:12px;padding:10px 12px;font-weight:600;font-size:14px}
   .rel.live{background:var(--clay);color:#fff}
   .rel.done{background:#e3e6df;color:#4c574e}
   .rel{display:inline-block;font-size:12px;font-weight:700;background:var(--ball);color:var(--green);border-radius:20px;padding:2px 8px;margin-left:6px;vertical-align:2px}
@@ -124,10 +127,11 @@ const CONFIG = {
   developerUrl:"https://weblina.llc",
   // Paste the Cloudflare Worker URL here. Leave empty to run in DEMO mode
   // (data saved only on this device, no emails) — handy for previewing.
-  apiUrl:      "https://script.google.com/macros/s/AKfycbzJjwjSxC9Hs1I0DS7WyXFXMHgFtmDUc7Cu1Ee37UnSI4wmDfexcJ8VELRtuBtPAUXpEA/exec",
+  apiUrl:      "",
   pollSeconds: 30,      // auto-refresh so everyone sees changes
   // Quick-pick names shown when creating a game (tap to use)
   gameLengthHours: 2,   // a game shows "Completed" this long after its start time
+  cancelReasons: ["Rain 🌧️", "Too cold 🥶", "Not enough players", "Court unavailable", "Too hot 🥵"],
   nameIdeas: ["Saturday Smash", "Morning Rally", "Ladies' Doubles", "Mixed Doubles", "Friday Night Lights", "Match Day 🏆", "Practice & Drills", "Coffee & Tennis ☕"]
 };
 // ═════════════════════════════════════════════════════
@@ -233,6 +237,7 @@ function demoApi(action, b){
     case "joinGame": { const x = g(b.id); if (x && x.playerIds.indexOf(b.playerId) < 0) x.playerIds.push(b.playerId); break; }
     case "leaveGame": { const x = g(b.id); if (x) x.playerIds = x.playerIds.filter(i => i !== b.playerId); break; }
     case "setReserved": { const x = g(b.id); if (x) x.reserved = !!b.reserved; break; }
+    case "setCancelled": { const x = g(b.id); if (x) { x.cancelled = !!b.cancelled; x.cancelReason = b.cancelled ? (b.reason || "") : ""; x.updatedBy = CURRENT_ACTOR; } break; }
     case "subscribe": if (db.subscribers.indexOf(b.email) < 0) db.subscribers.push(b.email); break;
     case "unsubscribe": db.subscribers = db.subscribers.filter(s => s !== b.email); break;
   }
@@ -409,24 +414,46 @@ function Comments({g, comments, meId, meName, onAdd, onDelete}){
   );
 }
 
+// ── Cancel game ──
+function CancelModal({g, onConfirm, onClose}){
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const go = async () => { if (busy) return; setBusy(true); await onConfirm(reason.trim()); setBusy(false); };
+  return e(Sheet, {onClose},
+    e("h3", null, "❌ Cancel this game?"),
+    e("div", {className:"muted"}, (g.name ? g.name + " · " : "") + fmtDate(g.date) + (g.time ? " · " + fmtTime(g.time) : "") + ". It stays on the list marked Cancelled, and everyone on alerts gets an email. You can restore it later."),
+    e("label", {className:"f"}, "Reason (optional)"),
+    e("div", {className:"chips", style:{marginTop:0, marginBottom:8}},
+      CONFIG.cancelReasons.map(r => e("div", {key:r, className:"chip pick" + (reason === r ? " sel" : ""), style:{fontSize:13, padding:"5px 10px"}, onClick:() => setReason(reason === r ? "" : r)}, r))),
+    e("input", {type:"text", maxLength:120, placeholder:"Or type a reason…", value:reason, onChange:ev => setReason(ev.target.value)}),
+    e("div", {className:"actions", style:{marginTop:20}},
+      e("button", {className:"btn ghost", onClick:onClose}, "Keep game"),
+      e("div", {className:"spacer"}),
+      e("button", {className:"btn", style:{background:"#b3261e"}, disabled:busy, onClick:go}, busy ? "Cancelling…" : "Cancel game"))
+  );
+}
+
 // ── Game card ──
-function GameCard({g, data, meId, past, onEdit, onDelete, onJoin, onLeave, onReserve, onComment, onDeleteComment}){
+function GameCard({g, data, meId, past, onEdit, onDelete, onJoin, onLeave, onReserve, onComment, onDeleteComment, onCancel, onRestore}){
   const court = data.courts.find(c => c.id === g.courtId);
   const players = g.playerIds.map(id => data.players.find(p => p.id === id)).filter(Boolean);
   const imIn = meId && g.playerIds.indexOf(meId) >= 0;
   const status = gameStatus(g);
-  const rel = status === "live" ? "🎾 Playing now" : status === "done" ? "Completed ✓" : relDay(g.date);
-  return e("div", {className:"card", style: past ? {opacity:.85} : null},
+  const cancelled = !!g.cancelled;
+  const badge = cancelled ? "cancelled" : status;
+  const rel = cancelled ? "Cancelled" : status === "live" ? "🎾 Playing now" : status === "done" ? "Completed ✓" : relDay(g.date);
+  const locked = past || cancelled;
+  return e("div", {className:"card" + (cancelled ? " cancelled" : ""), style: past ? {opacity:.85} : null},
     e("div", {className:"gameHead"},
       e("div", null,
         g.name && e("div", {className:"gname"}, g.name),
-        e("div", {className:"when"}, fmtDate(g.date), g.time ? " · " + fmtTime(g.time) : "", rel && e("span", {className:"rel " + (status !== "upcoming" ? status : "")}, rel)),
+        e("div", {className:"when"}, fmtDate(g.date), g.time ? " · " + fmtTime(g.time) : "", rel && e("span", {className:"rel " + (badge !== "upcoming" ? badge : "")}, rel)),
         g.updatedBy && e("div", {className:"muted", style:{fontSize:12, marginTop:2}}, "Last change by " + g.updatedBy)
       )
     ),
     e("div", {className:"courtRow"},
       e("div", {className:"courtName"}, "🎾 " + (court ? court.name : "Court TBD")),
-      past ? e("span", {className:"muted"}, g.reserved ? "Was reserved" : "")
+      locked ? e("span", {className:"muted"}, g.reserved ? "Was reserved" : "")
            : e(Check, {on:!!g.reserved, onClick:() => onReserve(g, !g.reserved), labelOn:"Reserved", labelOff:"Not reserved"})
     ),
     e("div", {className:"chips"},
@@ -434,14 +461,17 @@ function GameCard({g, data, meId, past, onEdit, onDelete, onJoin, onLeave, onRes
         ? players.map(p => e("div", {key:p.id, className:"chip" + (p.id === meId ? " me" : "")}, p.name))
         : e("div", {className:"muted"}, "No players yet")
     ),
+    cancelled && e("div", {className:"cancelBox"}, "❌ Cancelled" + (g.cancelReason ? " — " + g.cancelReason : "") + (g.updatedBy ? " · by " + g.updatedBy : "")),
     g.notes && e("div", {className:"notes"}, g.notes),
     e("div", {className:"actions"},
-      !past && meId && (imIn
+      !locked && meId && (imIn
         ? e("button", {className:"btn ghost small", onClick:() => onLeave(g)}, "Can't make it")
         : e("button", {className:"btn ball small", onClick:() => onJoin(g)}, "✋ I'm in")),
       e("div", {className:"spacer"}),
-      e("button", {className:"link", onClick:() => onEdit(g)}, "Edit"),
-      e("button", {className:"link", style:{color:"#b3261e"}, onClick:() => onDelete(g)}, "Delete")
+      !cancelled && e("button", {className:"link", onClick:() => onEdit(g)}, "Edit"),
+      cancelled && !past && e("button", {className:"link", style:{color:"var(--green)"}, onClick:() => onRestore(g)}, "↺ Restore"),
+      !cancelled && !past && e("button", {className:"link", style:{color:"#b3261e"}, onClick:() => onCancel(g)}, "Cancel"),
+      (cancelled || past) && e("button", {className:"link", style:{color:"#b3261e"}, onClick:() => onDelete(g)}, "Delete")
     ),
     e(Comments, {g, meId, meName: (data.players.find(p => p.id === meId) || {}).name || "",
       comments: (data.comments || []).filter(c => c.gameId === g.id), onAdd:onComment, onDelete:onDeleteComment})
@@ -523,6 +553,7 @@ function App(){
   const [needCode, setNeedCode] = useState(false);
   const [toast, setToast] = useState("");
   const [editGame, setEditGame] = useState(null);
+  const [cancelGame, setCancelGame] = useState(null);
   const [showPast, setShowPast] = useState(false);
   const toastTimer = useRef(null);
 
@@ -606,7 +637,9 @@ function App(){
   const cardProps = {
     data, meId,
     onEdit: g => setEditGame(g),
-    onDelete: g => { if (confirm("Delete the game on " + fmtDate(g.date) + "?")) run("deleteGame", {id:g.id}, "Game deleted"); },
+    onDelete: g => { if (confirm("Delete this game and its comments for good?")) run("deleteGame", {id:g.id}, "Game deleted"); },
+    onCancel: g => setCancelGame(g),
+    onRestore: g => { if (confirm("Restore this game? Everyone on alerts will be told it's back on.")) run("setCancelled", {id:g.id, cancelled:false}, "Game is back on 🎾"); },
     onJoin: g => run("joinGame", {id:g.id, playerId:meId}, "You're in! ✋"),
     onLeave: g => run("leaveGame", {id:g.id, playerId:meId}, "Removed you from this game"),
     onReserve: (g, r) => run("setReserved", {id:g.id, reserved:r}, r ? "Marked reserved ✓" : "Marked not reserved"),
@@ -662,6 +695,8 @@ function App(){
       onAddCourt: addCourt, onAddPlayer: addPlayer,
       onSave: async g => { const ok = await run("saveGame", {game:g}, editGame.id ? "Game updated" : "Game created 🎾"); if (ok) setEditGame(null); }
     }),
+    cancelGame && e(CancelModal, {g:cancelGame, onClose:() => setCancelGame(null),
+      onConfirm: async reason => { const ok = await run("setCancelled", {id:cancelGame.id, cancelled:true, reason}, "Game cancelled"); if (ok) setCancelGame(null); }}),
     needCode && e(CodeModal, {onSave: c => { store.set("cs_code", c); setNeedCode(false); setLoading(true); load(); }}),
     !needCode && askWho && e(WhoModal, {
       players:data.players,
