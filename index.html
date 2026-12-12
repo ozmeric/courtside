@@ -122,7 +122,7 @@ const CONFIG = {
   developerUrl:"https://weblina.llc",
   // Paste the Cloudflare Worker URL here. Leave empty to run in DEMO mode
   // (data saved only on this device, no emails) — handy for previewing.
-  apiUrl:      "https://script.google.com/macros/s/AKfycbxbYkuUKWMI_ia58KmvTNIkOqG8oJpC5YhdtKWGG8QJC1ilzOSjECNtIE9_OHq2VcRDHg/exec",
+  apiUrl:      "",
   pollSeconds: 30,      // auto-refresh so everyone sees changes
   // Quick-pick names shown when creating a game (tap to use)
   nameIdeas: ["Saturday Smash", "Morning Rally", "Ladies' Doubles", "Mixed Doubles", "Friday Night Lights", "Match Day 🏆", "Practice & Drills", "Coffee & Tennis ☕"]
@@ -279,6 +279,8 @@ function Sheet({children, onClose}){
 // ── Who are you? ──
 function WhoModal({players, onPick, onCreate, onClose}){
   const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const create = async () => { const n = name.trim(); if (!n || busy) return; setBusy(true); try { await onCreate(n); } finally { setBusy(false); } };
   return e(Sheet, {onClose: onClose || (() => {})},
     e("h3", null, "👋 Who's playing?"),
     e("div", {className:"muted"}, "Tap your name so the group knows who made changes. No account needed."),
@@ -287,8 +289,8 @@ function WhoModal({players, onPick, onCreate, onClose}){
     e("label", {className:"f"}, players.length ? "Not on the list?" : "Your name"),
     e("div", {className:"addRow"},
       e("input", {type:"text", placeholder:"Your name", value:name, onChange:ev => setName(ev.target.value),
-        onKeyDown: ev => { if (ev.key === "Enter" && name.trim()) onCreate(name.trim()); }}),
-      e("button", {className:"btn", disabled:!name.trim(), onClick:() => onCreate(name.trim())}, "Add me")
+        onKeyDown: ev => { if (ev.key === "Enter") create(); }}),
+      e("button", {className:"btn", disabled:!name.trim() || busy, onClick:create}, busy ? "Adding…" : "Add me")
     )
   );
 }
@@ -443,12 +445,13 @@ function NameList({title, emoji, items, placeholder, onAdd, onRename, onDelete, 
   const [name, setName] = useState("");
   const [editing, setEditing] = useState(null);
   const [editName, setEditName] = useState("");
-  const add = () => { const n = name.trim(); if (!n) return; onAdd(n); setName(""); };
+  const [busy, setBusy] = useState(false);
+  const add = async () => { const n = name.trim(); if (!n || busy) return; setBusy(true); setName(""); try { await onAdd(n); } finally { setBusy(false); } };
   return e("div", null,
     e("div", {className:"sectionTitle"}, e("h2", null, title), e("span", {className:"count"}, items.length)),
     e("div", {className:"addRow"},
       e("input", {type:"text", placeholder, value:name, onChange:ev => setName(ev.target.value), onKeyDown:ev => { if (ev.key === "Enter") add(); }}),
-      e("button", {className:"btn", onClick:add, disabled:!name.trim()}, "Add")
+      e("button", {className:"btn", onClick:add, disabled:!name.trim() || busy}, busy ? "Adding…" : "Add")
     ),
     items.length === 0
       ? e("div", {className:"empty"}, e("div", {className:"big"}, emoji), "Nothing here yet")
@@ -461,7 +464,7 @@ function NameList({title, emoji, items, placeholder, onAdd, onRename, onDelete, 
                 e("button", {className:"link", onClick:() => setEditing(null)}, "✕"))
             : e("div", {key:it.id, className:"item"},
                 e("span", null, emoji),
-                e("span", {className:"name"}, it.name, it.id === meId && e("span", {className:"rel"}, "You")),
+                e("span", {className:"name"}, it.name, it.id === meId && e("span", {className:"rel"}, "You"), it.pending && e("span", {className:"muted", style:{fontSize:12, marginLeft:8, fontWeight:600}}, "Saving…")),
                 e("button", {className:"link", onClick:() => { setEditing(it.id); setEditName(it.name); }}, "Rename"),
                 e("button", {className:"link", style:{color:"#b3261e"}, onClick:() => onDelete(it)}, "Delete"))
           )),
@@ -558,19 +561,35 @@ function App(){
   useEffect(() => { if (!loading && !needCode && !err && !me) setAskWho(true); }, [loading, needCode, err, meId, data.players.length]);
 
   const pickMe = p => { store.set("cs_meId", p.id); setMeId(p.id); setAskWho(false); showToast("Hi " + p.name + "! 🎾"); };
+  const adding = useRef(false);
   const addPlayer = async name => {
+    if (adding.current) return null;
+    adding.current = true;
+    try { return await addPlayerNow(name); } finally { adding.current = false; }
+  };
+  const addPlayerNow = async name => {
     const exists = data.players.find(p => p.name.toLowerCase() === name.toLowerCase());
     if (exists) return exists;
     const p = {id:uid(), name};
-    const ok = await run("savePlayer", {player:p}, name + " added");
-    return ok ? p : null;
+    setData(d => Object.assign({}, d, {players: d.players.concat(Object.assign({pending:true}, p))}));
+    const ok = await run("savePlayer", {player:p}, name + " added ✓");
+    if (!ok) setData(d => Object.assign({}, d, {players: d.players.filter(x => x.id !== p.id)}));
+    return ok ? (ok.player || p) : null;
   };
+  const addingC = useRef(false);
   const addCourt = async name => {
+    if (addingC.current) return null;
+    addingC.current = true;
+    try { return await addCourtNow(name); } finally { addingC.current = false; }
+  };
+  const addCourtNow = async name => {
     const exists = data.courts.find(c => c.name.toLowerCase() === name.toLowerCase());
     if (exists) return exists;
     const c = {id:uid(), name};
-    const ok = await run("saveCourt", {court:c}, name + " added");
-    return ok ? c : null;
+    setData(d => Object.assign({}, d, {courts: d.courts.concat(Object.assign({pending:true}, c))}));
+    const ok = await run("saveCourt", {court:c}, name + " added ✓");
+    if (!ok) setData(d => Object.assign({}, d, {courts: d.courts.filter(x => x.id !== c.id)}));
+    return ok ? (ok.court || c) : null;
   };
 
   const upcoming = data.games.filter(g => !g.date || g.date >= todayStr()).sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
