@@ -62,6 +62,20 @@
   .chip.pick{cursor:pointer;background:#fff;border-color:var(--line)}
   .chip.pick.sel{background:var(--green);color:#fff;border-color:var(--green)}
   .muted{color:var(--muted);font-size:14px}
+  .comments{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+  .cmt{display:flex;gap:9px;margin:8px 0;align-items:flex-start}
+  .av{width:30px;height:30px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff}
+  .bubble{background:#f0f2ec;border-radius:16px;padding:7px 12px;max-width:100%;word-wrap:break-word;overflow-wrap:anywhere}
+  .bubble b{font-size:13px;display:block}
+  .bubble span{font-size:15px;white-space:pre-wrap}
+  .cmeta{font-size:12px;color:var(--muted);margin:3px 0 0 12px;display:flex;gap:10px}
+  .cmeta button{background:none;border:0;padding:0;color:var(--muted);font-weight:700;font-size:12px;cursor:pointer}
+  .cinput{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
+  .cinput textarea{border-radius:20px;padding:9px 14px;resize:none;min-height:40px;max-height:120px;font-size:15px;background:#f7f7f3}
+  .send{border:0;background:var(--green);color:#fff;width:40px;height:40px;border-radius:50%;font-size:17px;cursor:pointer;flex:none}
+  .send:disabled{opacity:.35}
+  .moreC{background:none;border:0;color:var(--muted);font-weight:700;font-size:14px;cursor:pointer;padding:2px 0}
+  .ccount{font-size:13px;color:var(--muted);font-weight:600}
   .notes{margin-top:10px;font-size:14px;color:#3c463e;white-space:pre-wrap;background:#faf9f5;border-radius:10px;padding:8px 10px}
   .actions{display:flex;gap:8px;margin-top:14px;align-items:center}
   .actions .spacer{flex:1}
@@ -108,7 +122,7 @@ const CONFIG = {
   developerUrl:"https://weblina.llc",
   // Paste the Cloudflare Worker URL here. Leave empty to run in DEMO mode
   // (data saved only on this device, no emails) — handy for previewing.
-  apiUrl:      "https://script.google.com/macros/s/AKfycby_y0PiCp6BmhKCNa8kpVpvScldF-8SYYjsW6sFualdkY221nbtcCCq33h4yhUGUTuPmw/exec",
+  apiUrl:      "",
   pollSeconds: 30,      // auto-refresh so everyone sees changes
   // Quick-pick names shown when creating a game (tap to use)
   nameIdeas: ["Saturday Smash", "Morning Rally", "Ladies' Doubles", "Mixed Doubles", "Friday Night Lights", "Match Day 🏆", "Practice & Drills", "Coffee & Tennis ☕"]
@@ -138,6 +152,15 @@ const fmtDate = s => { if(!s) return "Date TBD"; const [y,m,d] = s.split("-").ma
 const fmtTime = t => { if(!t) return ""; let [h,mi] = t.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return h+":"+pad(mi)+" "+ap; };
 const relDay = s => { const t = todayStr(); if(s === t) return "Today"; if(s === addDays(t,1)) return "Tomorrow"; return ""; };
 const byName = (a,b) => a.name.localeCompare(b.name);
+const timeAgo = iso => {
+  const t = new Date(iso).getTime(); if (!t) return "";
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return "just now"; if (m < 60) return m + "m"; const h = Math.floor(m / 60);
+  if (h < 24) return h + "h"; const d = Math.floor(h / 24); if (d < 7) return d + "d";
+  return new Date(t).toLocaleDateString(undefined, {month:"short", day:"numeric"});
+};
+const AV_COLORS = ["#2d6b42","#c8643b","#3a6ea5","#8a4fa3","#b5892a","#2a8a8a","#a33b5c","#5b6b2e"];
+const avColor = name => { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AV_COLORS[h % AV_COLORS.length]; };
 const validEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 
 let CURRENT_ACTOR = "";
@@ -184,7 +207,7 @@ function demoApi(action, b){
     db = {
       players: ["Emma","Olivia","Sarah","Maria","Jen"].map(n => ({id:uid(), name:n})),
       courts: [{id:uid(), name:"Court 1"},{id:uid(), name:"Court 2"}],
-      games: [], subscribers: []
+      games: [], subscribers: [], comments: []
     };
     db.games.push({id:uid(), date:sat, time:"09:00", courtId:db.courts[0].id, reserved:true,
       playerIds:[db.players[0].id, db.players[1].id, db.players[2].id], notes:"Doubles — bring new balls!", updatedBy:"Emma"});
@@ -198,7 +221,9 @@ function demoApi(action, b){
     case "saveCourt": up(db.courts, b.court); break;
     case "deleteCourt": db.courts = db.courts.filter(c => c.id !== b.id); db.games.forEach(x => { if (x.courtId === b.id) x.courtId = ""; }); break;
     case "saveGame": up(db.games, Object.assign({}, b.game, {updatedBy: CURRENT_ACTOR})); break;
-    case "deleteGame": db.games = db.games.filter(x => x.id !== b.id); break;
+    case "deleteGame": db.games = db.games.filter(x => x.id !== b.id); db.comments = (db.comments || []).filter(c => c.gameId !== b.id); break;
+    case "addComment": db.comments = db.comments || []; if (!db.comments.find(c => c.id === b.comment.id)) db.comments.push(Object.assign({}, b.comment, {author: CURRENT_ACTOR, createdAt: new Date().toISOString()})); break;
+    case "deleteComment": db.comments = (db.comments || []).filter(c => c.id !== b.id); break;
     case "joinGame": { const x = g(b.id); if (x && x.playerIds.indexOf(b.playerId) < 0) x.playerIds.push(b.playerId); break; }
     case "leaveGame": { const x = g(b.id); if (x) x.playerIds = x.playerIds.filter(i => i !== b.playerId); break; }
     case "setReserved": { const x = g(b.id); if (x) x.reserved = !!b.reserved; break; }
@@ -206,7 +231,7 @@ function demoApi(action, b){
     case "unsubscribe": db.subscribers = db.subscribers.filter(s => s !== b.email); break;
   }
   store.set("cs_demo_db", JSON.stringify(db));
-  return Promise.resolve({ ok:true, data:{ players:db.players, courts:db.courts, games:db.games, subscriberCount:db.subscribers.length } });
+  return Promise.resolve({ ok:true, data:{ players:db.players, courts:db.courts, games:db.games, comments:db.comments || [], subscriberCount:db.subscribers.length } });
 }
 
 // ═══════════════════════ UI ═══════════════════════
@@ -338,8 +363,46 @@ function GameModal({game, data, meId, onSave, onClose, onAddCourt, onAddPlayer})
   );
 }
 
+// ── Comments (Facebook-style) ──
+function Comments({g, comments, meId, meName, onAdd, onDelete}){
+  const [text, setText] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const [sending, setSending] = useState(false);
+  const taRef = useRef(null);
+  const list = comments.slice().sort((a,b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const shown = showAll ? list : list.slice(-2);
+  const send = async () => {
+    const t = text.trim(); if (!t || sending) return;
+    setSending(true);
+    const ok = await onAdd(g, t);
+    setSending(false);
+    if (ok) { setText(""); if (taRef.current) taRef.current.style.height = ""; }
+  };
+  return e("div", {className:"comments"},
+    list.length > 2 && !showAll && e("button", {className:"moreC", onClick:() => setShowAll(true)}, "View all " + list.length + " comments"),
+    list.length > 2 && showAll && e("button", {className:"moreC", onClick:() => setShowAll(false)}, "Show fewer"),
+    list.length === 0 && e("div", {className:"ccount"}, "💬 No comments yet"),
+    shown.map(c => e("div", {key:c.id, className:"cmt"},
+      e("div", {className:"av", style:{background:avColor(c.author)}}, String(c.author || "?").charAt(0).toUpperCase()),
+      e("div", {style:{minWidth:0}},
+        e("div", {className:"bubble"}, e("b", null, c.author || "Someone"), e("span", null, c.text)),
+        e("div", {className:"cmeta"},
+          e("span", null, timeAgo(c.createdAt)),
+          (c.authorId === meId || (!c.authorId && c.author === meName)) && e("button", {onClick:() => onDelete(c)}, "Delete"))
+      )
+    )),
+    meId && e("div", {className:"cinput"},
+      e("div", {className:"av", style:{background:avColor(meName), marginBottom:5}}, String(meName || "?").charAt(0).toUpperCase()),
+      e("textarea", {ref:taRef, rows:1, maxLength:500, placeholder:"Write a comment…", value:text,
+        onChange:ev => { setText(ev.target.value); ev.target.style.height = "auto"; ev.target.style.height = Math.min(ev.target.scrollHeight, 120) + "px"; },
+        onKeyDown:ev => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); send(); } }}),
+      e("button", {className:"send", disabled:!text.trim() || sending, onClick:send, "aria-label":"Send"}, "➤")
+    )
+  );
+}
+
 // ── Game card ──
-function GameCard({g, data, meId, past, onEdit, onDelete, onJoin, onLeave, onReserve}){
+function GameCard({g, data, meId, past, onEdit, onDelete, onJoin, onLeave, onReserve, onComment, onDeleteComment}){
   const court = data.courts.find(c => c.id === g.courtId);
   const players = g.playerIds.map(id => data.players.find(p => p.id === id)).filter(Boolean);
   const imIn = meId && g.playerIds.indexOf(meId) >= 0;
@@ -369,7 +432,9 @@ function GameCard({g, data, meId, past, onEdit, onDelete, onJoin, onLeave, onRes
       e("div", {className:"spacer"}),
       e("button", {className:"link", onClick:() => onEdit(g)}, "Edit"),
       e("button", {className:"link", style:{color:"#b3261e"}, onClick:() => onDelete(g)}, "Delete")
-    )
+    ),
+    e(Comments, {g, meId, meName: (data.players.find(p => p.id === meId) || {}).name || "",
+      comments: (data.comments || []).filter(c => c.gameId === g.id), onAdd:onComment, onDelete:onDeleteComment})
   );
 }
 
@@ -517,7 +582,9 @@ function App(){
     onDelete: g => { if (confirm("Delete the game on " + fmtDate(g.date) + "?")) run("deleteGame", {id:g.id}, "Game deleted"); },
     onJoin: g => run("joinGame", {id:g.id, playerId:meId}, "You're in! ✋"),
     onLeave: g => run("leaveGame", {id:g.id, playerId:meId}, "Removed you from this game"),
-    onReserve: (g, r) => run("setReserved", {id:g.id, reserved:r}, r ? "Marked reserved ✓" : "Marked not reserved")
+    onReserve: (g, r) => run("setReserved", {id:g.id, reserved:r}, r ? "Marked reserved ✓" : "Marked not reserved"),
+    onComment: async (g, text) => !!(await run("addComment", {comment:{id:uid(), gameId:g.id, authorId:meId, text}})),
+    onDeleteComment: c => { if (confirm("Delete your comment?")) run("deleteComment", {id:c.id}, "Comment deleted"); }
   };
 
   let body;
