@@ -49,6 +49,8 @@
   .when{font-weight:800;font-size:18px;letter-spacing:-.3px}
   .gname{font-weight:800;font-size:20px;letter-spacing:-.4px;color:var(--green);margin-bottom:2px}
   .gname + .when{font-size:15px;font-weight:700;color:#3c463e}
+  .rel.live{background:var(--clay);color:#fff}
+  .rel.done{background:#e3e6df;color:#4c574e}
   .rel{display:inline-block;font-size:12px;font-weight:700;background:var(--ball);color:var(--green);border-radius:20px;padding:2px 8px;margin-left:6px;vertical-align:2px}
   .courtRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;background:#f4f8f1}
   .courtName{font-weight:600}
@@ -125,6 +127,7 @@ const CONFIG = {
   apiUrl:      "https://script.google.com/macros/s/AKfycbzJjwjSxC9Hs1I0DS7WyXFXMHgFtmDUc7Cu1Ee37UnSI4wmDfexcJ8VELRtuBtPAUXpEA/exec",
   pollSeconds: 30,      // auto-refresh so everyone sees changes
   // Quick-pick names shown when creating a game (tap to use)
+  gameLengthHours: 2,   // a game shows "Completed" this long after its start time
   nameIdeas: ["Saturday Smash", "Morning Rally", "Ladies' Doubles", "Mixed Doubles", "Friday Night Lights", "Match Day 🏆", "Practice & Drills", "Coffee & Tennis ☕"]
 };
 // ═════════════════════════════════════════════════════
@@ -150,6 +153,9 @@ const todayStr = () => { const d = new Date(); return d.getFullYear()+"-"+pad(d.
 const addDays = (s,n) => { const [y,m,d] = s.split("-").map(Number); const t = new Date(y,m-1,d+n); return t.getFullYear()+"-"+pad(t.getMonth()+1)+"-"+pad(t.getDate()); };
 const fmtDate = s => { if(!s) return "Date TBD"; const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}); };
 const fmtTime = t => { if(!t) return ""; let [h,mi] = t.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return h+":"+pad(mi)+" "+ap; };
+const gameStart = g => { if (!g.date) return null; const [y,m,d] = g.date.split("-").map(Number); const [h,mi] = (g.time || "00:00").split(":").map(Number); return new Date(y, m-1, d, h || 0, mi || 0); };
+const gameEnd = g => { const st = gameStart(g); if (!st) return null; return g.time ? new Date(st.getTime() + CONFIG.gameLengthHours * 3600000) : new Date(st.getFullYear(), st.getMonth(), st.getDate() + 1); };
+const gameStatus = g => { const st = gameStart(g), en = gameEnd(g), now = new Date(); if (!st) return "upcoming"; if (now >= en) return "done"; if (now >= st && g.time) return "live"; return "upcoming"; };
 const relDay = s => { const t = todayStr(); if(s === t) return "Today"; if(s === addDays(t,1)) return "Tomorrow"; return ""; };
 const byName = (a,b) => a.name.localeCompare(b.name);
 const timeAgo = iso => {
@@ -408,18 +414,20 @@ function GameCard({g, data, meId, past, onEdit, onDelete, onJoin, onLeave, onRes
   const court = data.courts.find(c => c.id === g.courtId);
   const players = g.playerIds.map(id => data.players.find(p => p.id === id)).filter(Boolean);
   const imIn = meId && g.playerIds.indexOf(meId) >= 0;
-  const rel = relDay(g.date);
-  return e("div", {className:"card", style: past ? {opacity:.7} : null},
+  const status = gameStatus(g);
+  const rel = status === "live" ? "🎾 Playing now" : status === "done" ? "Completed ✓" : relDay(g.date);
+  return e("div", {className:"card", style: past ? {opacity:.85} : null},
     e("div", {className:"gameHead"},
       e("div", null,
         g.name && e("div", {className:"gname"}, g.name),
-        e("div", {className:"when"}, fmtDate(g.date), g.time ? " · " + fmtTime(g.time) : "", rel && e("span", {className:"rel"}, rel)),
+        e("div", {className:"when"}, fmtDate(g.date), g.time ? " · " + fmtTime(g.time) : "", rel && e("span", {className:"rel " + (status !== "upcoming" ? status : "")}, rel)),
         g.updatedBy && e("div", {className:"muted", style:{fontSize:12, marginTop:2}}, "Last change by " + g.updatedBy)
       )
     ),
     e("div", {className:"courtRow"},
       e("div", {className:"courtName"}, "🎾 " + (court ? court.name : "Court TBD")),
-      e(Check, {on:!!g.reserved, onClick:() => onReserve(g, !g.reserved), labelOn:"Reserved", labelOff:"Not reserved"})
+      past ? e("span", {className:"muted"}, g.reserved ? "Was reserved" : "")
+           : e(Check, {on:!!g.reserved, onClick:() => onReserve(g, !g.reserved), labelOn:"Reserved", labelOff:"Not reserved"})
     ),
     e("div", {className:"chips"},
       players.length
@@ -592,8 +600,8 @@ function App(){
     return ok ? (ok.court || c) : null;
   };
 
-  const upcoming = data.games.filter(g => !g.date || g.date >= todayStr()).sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const past = data.games.filter(g => g.date && g.date < todayStr()).sort((a,b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const upcoming = data.games.filter(g => gameStatus(g) !== "done").sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const past = data.games.filter(g => gameStatus(g) === "done").sort((a,b) => (b.date + b.time).localeCompare(a.date + a.time));
 
   const cardProps = {
     data, meId,
@@ -617,7 +625,7 @@ function App(){
       ? e("div", {className:"empty"}, e("div", {className:"big"}, "🎾"), "No games planned yet.", e("br"), "Tap ", e("b", null, "+ New game"), " to set one up.")
       : upcoming.map(g => e(GameCard, Object.assign({key:g.id, g}, cardProps))),
     past.length > 0 && e("div", {style:{textAlign:"center", marginTop:8}},
-      e("button", {className:"link", onClick:() => setShowPast(!showPast)}, (showPast ? "Hide" : "Show") + " past games (" + past.length + ")")),
+      e("button", {className:"link", onClick:() => setShowPast(!showPast)}, (showPast ? "Hide" : "Show") + " completed games (" + past.length + ")")),
     showPast && past.map(g => e(GameCard, Object.assign({key:g.id, g, past:true}, cardProps)))
   );
   else if (view === "players") body = e(NameList, {
