@@ -322,6 +322,8 @@ function CodeModal({onSave}){
 // ── Add / edit game ──
 function GameModal({game, data, meId, onSave, onClose, onAddCourt, onAddPlayer}){
   const isNew = !game.id;
+  const idRef = useRef(game.id || uid());   // one id per form → repeat taps can't create copies
+  const [saving, setSaving] = useState(false);
   const [name, setName] = useState(game.name || "");
   const [date, setDate] = useState(game.date || todayStr());
   const [time, setTime] = useState(game.time || "09:00");
@@ -371,7 +373,12 @@ function GameModal({game, data, meId, onSave, onClose, onAddCourt, onAddPlayer})
     e("div", {className:"actions", style:{marginTop:20}},
       e("button", {className:"btn ghost", onClick:onClose}, "Cancel"),
       e("div", {className:"spacer"}),
-      e("button", {className:"btn", onClick:() => onSave({id: game.id || uid(), name: name.trim(), date, time, courtId, reserved, playerIds: ids, notes: notes.trim()})}, isNew ? "Create game" : "Save")
+      e("button", {className:"btn", disabled:saving, onClick: async () => {
+        if (saving) return;
+        setSaving(true);
+        try { await onSave({id: idRef.current, name: name.trim(), date, time, courtId, reserved, playerIds: ids, notes: notes.trim()}); }
+        finally { setSaving(false); }
+      }}, saving ? (isNew ? "Creating…" : "Saving…") : (isNew ? "Create game" : "Save"))
     )
   );
 }
@@ -479,7 +486,7 @@ function GameCard({g, data, meId, past, onEdit, onDelete, onJoin, onLeave, onRes
 }
 
 // ── Simple name list (players / courts) ──
-function NameList({title, emoji, items, placeholder, onAdd, onRename, onDelete, meId, hint}){
+function NameList({title, emoji, avatars, items, placeholder, onAdd, onRename, onDelete, meId, hint}){
   const [name, setName] = useState("");
   const [editing, setEditing] = useState(null);
   const [editName, setEditName] = useState("");
@@ -501,7 +508,7 @@ function NameList({title, emoji, items, placeholder, onAdd, onRename, onDelete, 
                 e("button", {className:"btn small", disabled:!editName.trim(), onClick:() => { onRename(it, editName.trim()); setEditing(null); }}, "Save"),
                 e("button", {className:"link", onClick:() => setEditing(null)}, "✕"))
             : e("div", {key:it.id, className:"item"},
-                e("span", null, emoji),
+                avatars ? e("div", {className:"av", style:{background:avColor(it.name)}}, String(it.name).charAt(0).toUpperCase()) : e("span", null, emoji),
                 e("span", {className:"name"}, it.name, it.id === meId && e("span", {className:"rel"}, "You"), it.pending && e("span", {className:"muted", style:{fontSize:12, marginLeft:8, fontWeight:600}}, "Saving…")),
                 e("button", {className:"link", onClick:() => { setEditing(it.id); setEditName(it.name); }}, "Rename"),
                 e("button", {className:"link", style:{color:"#b3261e"}, onClick:() => onDelete(it)}, "Delete"))
@@ -568,17 +575,24 @@ function App(){
     finally { setLoading(false); }
   };
 
-  const run = async (action, extra, msg) => {
+  const inFlight = useRef({});
+  const run = async (action, extra, msg, optimistic, key) => {
+    if (key) { if (inFlight.current[key]) return null; inFlight.current[key] = true; }
+    if (optimistic) { setData(optimistic); if (msg) showToast(msg); }
     try {
       const d = await api(action, extra);
       if (d.data) setData(d.data);
-      if (msg) showToast(msg);
+      if (msg && !optimistic) showToast(msg);
       return d;
     } catch(x){
       if (x.message === "bad_code") setNeedCode(true); else showToast("⚠️ " + x.message);
+      if (optimistic) load(true);   // undo the instant change
       return null;
+    } finally {
+      if (key) delete inFlight.current[key];
     }
   };
+  const patchGame = (id, fn) => d => Object.assign({}, d, {games: d.games.map(x => x.id === id ? fn(Object.assign({}, x)) : x)});
 
   useEffect(() => {
     load();
@@ -640,9 +654,12 @@ function App(){
     onDelete: g => { if (confirm("Delete this game and its comments for good?")) run("deleteGame", {id:g.id}, "Game deleted"); },
     onCancel: g => setCancelGame(g),
     onRestore: g => { if (confirm("Restore this game? Everyone on alerts will be told it's back on.")) run("setCancelled", {id:g.id, cancelled:false}, "Game is back on 🎾"); },
-    onJoin: g => run("joinGame", {id:g.id, playerId:meId}, "You're in! ✋"),
-    onLeave: g => run("leaveGame", {id:g.id, playerId:meId}, "Removed you from this game"),
-    onReserve: (g, r) => run("setReserved", {id:g.id, reserved:r}, r ? "Marked reserved ✓" : "Marked not reserved"),
+    onJoin: g => run("joinGame", {id:g.id, playerId:meId}, "You're in! ✋",
+      patchGame(g.id, x => { if (x.playerIds.indexOf(meId) < 0) x.playerIds = x.playerIds.concat(meId); return x; }), "join" + g.id),
+    onLeave: g => run("leaveGame", {id:g.id, playerId:meId}, "Removed you from this game",
+      patchGame(g.id, x => { x.playerIds = x.playerIds.filter(i => i !== meId); return x; }), "join" + g.id),
+    onReserve: (g, r) => run("setReserved", {id:g.id, reserved:r}, r ? "Marked reserved ✓" : "Marked not reserved",
+      patchGame(g.id, x => { x.reserved = r; return x; }), "res" + g.id),
     onComment: async (g, text) => !!(await run("addComment", {comment:{id:uid(), gameId:g.id, authorId:meId, text}})),
     onDeleteComment: c => { if (confirm("Delete your comment?")) run("deleteComment", {id:c.id}, "Comment deleted"); }
   };
@@ -662,7 +679,7 @@ function App(){
     showPast && past.map(g => e(GameCard, Object.assign({key:g.id, g, past:true}, cardProps)))
   );
   else if (view === "players") body = e(NameList, {
-    title:"Players", emoji:"🙋‍♀️", items:data.players, placeholder:"Player name", meId,
+    title:"Players", emoji:"👥", avatars:true, items:data.players, placeholder:"Player name", meId,
     onAdd: n => addPlayer(n),
     onRename: (p, n) => run("savePlayer", {player:{id:p.id, name:n}}, "Renamed"),
     onDelete: p => { if (confirm("Remove " + p.name + " from the group? They'll be taken off any games too.")) run("deletePlayer", {id:p.id}, p.name + " removed"); }
